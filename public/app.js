@@ -71,7 +71,7 @@
 
   var voiceWorker = null, warmed = {}, pendingVoices = new Set();
   try {
-    voiceWorker = new Worker('./voice-worker.js?v=9');
+    voiceWorker = new Worker('./voice-worker.js?v=10');
     voiceWorker.onmessage = function (event) {
       var voice = event.data;
       var key = voice.bank + ':' + voice.index;
@@ -876,6 +876,7 @@
   }
 
   function stopAll() {
+    stopGeneration++;
     clearRolls();
     looping = false;
     clearTimeout(loopTimer);
@@ -909,7 +910,7 @@
   }
 
   function startScope() {
-    if (reducedMotion || scopeRaf || !analyser) return;
+    if ($('studio').hidden || reducedMotion || scopeRaf || !analyser) return;
     silentFrames = 0;
     var canvas = $('scope');
     var ctx2d = canvas.getContext('2d');
@@ -1085,6 +1086,7 @@
 
   /* Keyboard Performance, Spacebar Run, Shift-Roll, Focus Trap */
   document.addEventListener('keydown', function (event) {
+    if ($('studio').hidden) return;
     if (event.key === 'Shift' && !shiftHeld) {
       shiftHeld = true;
       refreshActiveRolls();
@@ -1710,15 +1712,59 @@
     this.querySelector('span').textContent = open ? '+' : '−';
   });
 
+  var playSessionPaused = false;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      playSessionPaused = true;
       stopAll();
       audioSession.pause();
     }
   });
   window.addEventListener('pagehide', function () {
+    playSessionPaused = true;
     stopAll();
     audioSession.pause();
+  });
+
+  // Simple pads bypass the Studio FX and share the context, limiter and cache.
+  var playBus, playLevel, stopGeneration = 0;
+  window.mountSoundboard({
+    warm: queueWarm,
+    stop: stopAll,
+    // On some touch browsers the first activation is granted on release.
+    resume: function () {
+      if (context && context.state !== 'running') unlock().catch(function () {});
+    },
+    setLevel: function (level) {
+      playLevel = level;
+      if (playBus) playBus.gain.setTargetAtTime(level, context.currentTime, 0.006);
+    },
+    play: async function (bank, index) {
+      var generation = stopGeneration;
+      if (!context || context.state !== 'running') await unlock();
+      else if (playSessionPaused) audioSession.activate();
+      playSessionPaused = false;
+      if (generation !== stopGeneration) return;
+      if (!playBus) {
+        playBus = context.createGain();
+        playBus.gain.value = playLevel;
+        playBus.connect(liveChain.limiter);
+      }
+      if (sources.size >= 32) {
+        var oldest = sources.values().next().value;
+        oldest.stop();
+        sources.delete(oldest);
+      }
+      var voice = context.createBufferSource();
+      voice.buffer = bufferFor(bank, index);
+      voice.connect(playBus);
+      sources.add(voice);
+      voice.onended = function () {
+        voice.disconnect();
+        sources.delete(voice);
+      };
+      voice.start();
+    }
   });
 
   /* Initial Render */

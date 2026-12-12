@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="piano" viewBox="0 0 120 100">
+ <path fill="#7ea7fa" d="M16 35V25q0-7 7-7h74q7 0 7 7v10Z"/>
+ <path d="M30 36v44m12-44v44m12-44v44m12-44v44m12-44v44m12-44v44" stroke-width="2.6"/>
+ <path d="M30 36v24m12-24v24m24-24v24m12-24v24m12-24v24" stroke-width="7"/>
+ <path d="M26 27h1m8 0h1m8 0h1m36 0h13"/>
+</symbol>
+<symbol id="arcade0" viewBox="0 0 120 100">
+ <g transform="rotate(13 60 50)">
+  <ellipse cx="64" cy="50" rx="33" ry="40" fill="#fa9537"/>
+  <ellipse cx="57" cy="50" rx="32" ry="40" fill="#ffdc42"/>
+  <ellipse cx="57" cy="50" rx="23" ry="31" stroke="#e68c24"/>
+  <path d="M57 35v30" stroke-width="8"/>
+  <path d="M36 35q3-8 11-13" stroke="white" stroke-width="5"/>
+ </g><path d="M93 12v16m-8-8h16M16 68v10m-5-5h10"/>
+</symbol>
+<symbol id="arcade1" viewBox="0 0 120 100">
+ <path d="M60 6 103 52H80v19H40V52H17Z" fill="#57d593"/>
+ <path d="M41 81h38M44 91h32" stroke-width="5"/>
+ <path d="M52 43v6m16-6v6" stroke-width="6"/>
+ <path d="m48 32 11-12" stroke="white" stroke-width="5"/>
+</symbol>
+<symbol id="arcade2" viewBox="0 0 120 100">
+ <g transform="rotate(16 60 50)">
+  <path fill="#ff716b" d="M22 27h43q-1 27 24 25 18 0 17 21H19Z"/>
+  <path d="M19 69h88v12H19ZM22 27v-9h43v9Z" fill="#fff4cf"/>
+  <path d="M54 41h13M60 50h15M44 71V56H20m63 13q0-12 8-16"/>
+  <path d="M28 35h8" stroke="white"/>
+ </g><path d="M10 89h24M6 78h11m28 12h15"/>
+</symbol>
+<symbol id="arcade3" viewBox="0 0 120 100">
+ <path fill="#fff6da" d="M39 71C2 60 24 9 60 9s58 51 21 62v15H39Z"/>
+ <path d="m38 38 13 14m0-14L38 52m31-14 13 14m0-14L69 52M60 57v4M51 78v8m17-8v8" stroke-width="5"/>
+</symbol>
+<symbol id="arcade4" viewBox="0 0 120 100">
+ <path fill="#ff5b74" d="M60 28 47 15H28L15 28v23l45 39 45-39V28L92 15H73Z"/>
+ <path d="M26 40v-8l8-7h9" stroke="white" stroke-width="6"/>
+ <path d="M60 41v21M50 51h20" stroke="white" stroke-width="7"/>
+</symbol>
+<symbol id="arcade5" viewBox="0 0 120 100">
+ <path d="m13 70 18-21-16-9 18-3L22 9l27 17L65 5l6 26 33-17-14 28 18 5-20 13 13 26-30-10-8 16-15-21Z" fill="#ff6947"/>
+ <path d="m39 59 10-14 8 3 7-15 7 15 12-2-10 12 6 9-17-4-6 8-3-12Z" fill="#ffef6d" stroke-width="2.6"/>
+</symbol>
+<symbol id="arcade6" viewBox="0 0 120 100">
+ <path d="M44 8h39L66 38h26L42 93l10-35H29Z" fill="#ffea49"/>
+ <path d="M52 18 44 40" stroke="white" stroke-width="5"/>
+ <path d="M18 28h10m-5-5v10m63 38h17m-9-8v16"/>
+</symbol>
+<symbol id="arcade7" viewBox="0 0 120 100">
+ <path d="M14 38 35 13h50l21 25-46 51Z" fill="#50dbec"/>
+ <path d="m35 13 7 25 18-25 18 25 7-25M14 38h92L60 89 42 38m18 51 18-51" stroke-width="3"/>
+ <path d="m95 3 3 9 9 3-9 3-3 9-3-9-9-3 9-3Z" fill="white" stroke-width="2.5"/>
+</symbol>
+<symbol id="arcade8" viewBox="0 0 120 100">
+ <g transform="rotate(25 60 50)">
+  <ellipse cx="60" cy="50" rx="35" ry="43" fill="#9780ed"/>
+  <ellipse cx="60" cy="50" rx="24" ry="32" fill="#6be6eb"/>
+  <ellipse cx="60" cy="50" rx="12" ry="21" fill="#312655"/>
+  <path d="M37 37q4-13 13-17" stroke="white" stroke-width="4"/>
+ </g><path d="M17 12v14m-7-7h14m71 47v12m-6-6h12"/>
+</symbol>
+<symbol id="arcade9" viewBox="0 0 120 100">
+ <path d="M31 91V13m-13 78h31" stroke-width="6"/>
+ <path d="M31 19q16-10 35-2t32-1v40q-13 9-32 1t-35 2Z" fill="#fff"/>
+ <path stroke="none" fill="#212022" d="M32 20q7-5 16-5v19q-10 0-16 5Zm16 14q8 0 17 3v19q-8-4-17-3Zm17-17 16 4v20l-16-4Zm16 24q8 0 17-5v20q-8 5-17 5Z"/>
+ <circle cx="31" cy="11" r="6" fill="#ff5554"/>
+</symbol>
+<symbol id="arcade10" viewBox="0 0 120 100">
+ <path d="M26 74 30 43c5-35 55-35 60 0l4 31Z" fill="#ff6459"/>
+ <rect x="18" y="72" width="84" height="14" rx="6" fill="#eaeafa"/>
+ <path d="M43 49q1-13 11-16" stroke="#fff" stroke-width="6"/>
+ <path d="m24 24-8-8m87 0-8 8M60 10V4M9 44l10 1m82 0 10-1"/>
+</symbol>
+<symbol id="arcade11" viewBox="0 0 120 100">
+ <path d="M33 23H15q-1 28 26 28m46-28h18q1 28-26 28" stroke-width="6"/>
+ <path d="M53 49h14v24l14 3v10H39V76l14-3Z" fill="#ff9f3c"/>
+ <path d="M32 12h56q0 50-28 50T32 12Z" fill="#ffdf3a"/>
+ <path d="m60 22 4 8 10 1-7 7 1 10-8-5-8 5 1-10-7-7 10-1Z" fill="#fff" stroke-width="2.6"/>
+</symbol>
+<symbol id="drums0" viewBox="0 0 120 100">
+ <path d="M33 76 24 90m57-14 9 14" stroke-width="6"/>
+ <circle cx="65" cy="48" r="38" fill="#ff624a"/>
+ <circle cx="56" cy="48" r="38" fill="#ffd974"/>
+ <circle cx="56" cy="48" r="30" fill="#fffbea"/>
+ <path d="M46 42v3m20-3v3" stroke-width="6"/>
+ <path d="M48 53q8 10 16 0"/>
+</symbol>
+<symbol id="drums1" viewBox="0 0 120 100">
+ <path fill="#9a98ff" d="M18 45h84v29c0 18-84 18-84 0Z"/>
+ <ellipse cx="60" cy="45" rx="42" ry="14" fill="#fff"/>
+ <path d="M18 68c0 15 84 15 84 0M30 55v27m20-23v27m20-27v27m20-31v27M23 11l46 33m24-31L49 44"/>
+</symbol>
+<symbol id="drums2" viewBox="0 0 120 100">
+ <path d="M60 19v68m-16 0h32" stroke-width="5"/>
+ <ellipse cx="60" cy="50" rx="46" ry="11" fill="#fcac4b"/>
+ <path d="M14 43q0-7 31-10 13-14 30 0 31 3 31 10c0 14-92 14-92 0Z" fill="#ffe66d"/>
+ <path d="M27 42h13m-17-9-9-6m82 5 9-8"/>
+</symbol>
+<symbol id="drums3" viewBox="0 0 120 100">
+ <path d="M60 8v80m-15 0h30" stroke-width="5"/>
+ <ellipse cx="60" cy="61" rx="46" ry="11" fill="#fcac4b"/>
+ <path d="M14 30q0-7 31-10 13-14 30 0 31 3 31 10c0 14-92 14-92 0Z" fill="#ffe66d"/>
+ <path d="M27 29h13m-16 16h9m52 0h9"/>
+</symbol>
+<g id="tom">
+ <path d="M26 28h68l-5 45q-29 17-58 0Z"/>
+ <path d="M36 37v32m48-32v32M29 65q31 16 62 0"/>
+ <ellipse cx="60" cy="28" rx="34" ry="13" fill="#fff8db"/>
+ <path d="M47 26q10-5 21-3" stroke-width="2.2"/>
+</g>
+<symbol id="drums4" viewBox="0 0 120 100"><use href="#tom" fill="#ff7f76" transform="translate(-7 -6) scale(1.12)"/></symbol>
+<symbol id="drums5" viewBox="0 0 120 100"><use href="#tom" fill="#77c6fc" transform="rotate(-12 60 50)"/></symbol>
+<symbol id="drums6" viewBox="0 0 120 100"><use href="#tom" fill="#9cf0aa" transform="translate(9 7) scale(.85) rotate(14 60 50)"/></symbol>
+<symbol id="drums7" viewBox="0 0 120 100">
+ <path fill="#ffca70" d="M19 78 80 22q4-14 13-9 9 10-7 15L28 87ZM91 88 32 28q-12-3-9-14 11-5 15 8l62 58Z"/>
+ <path d="M60 27V11M46 18l5 11m17 0 7-10"/>
+</symbol>
+<symbol id="drums8" viewBox="0 0 120 100">
+ <path fill="#ffdc63" d="M42 90q-12-8-14-20l-8-20q-2-9 6-7l11 15-1-31q1-9 8-6l5 28 1-36q4-7 9 0l3 35 4-30q3-7 9-2l-1 35 6-19q6-7 10 0l-7 39q-2 11-12 19Z"/>
+ <path d="M37 58q15 0 18 15M23 29l-11-7m83-3 5-8m-1 20 11-3"/>
+</symbol>
+<symbol id="drums9" viewBox="0 0 120 100">
+ <g transform="rotate(28 60 50)">
+  <rect x="52" y="43" width="16" height="48" rx="7" fill="#ffc267"/>
+  <ellipse cx="60" cy="32" rx="23" ry="28" fill="#ff665c"/>
+  <path d="M38 26h44v13H38Z" fill="#88e0b6"/>
+  <path d="m30 18-7-6m5 15-10-1m76-5 7-6m-8 16 11 2"/>
+ </g>
+</symbol>
+<symbol id="drums10" viewBox="0 0 120 100">
+ <g transform="rotate(-17 60 50)">
+  <circle cx="60" cy="17" r="10" fill="#ffd85a"/>
+  <path d="M39 21h42l14 48H25Z" fill="#ffcf50"/>
+  <ellipse cx="60" cy="69" rx="35" ry="11" fill="#a25e3c"/>
+  <circle cx="60" cy="75" r="9" fill="#ffc040"/>
+  <path d="m46 31-4 14" stroke="white" stroke-width="5"/>
+ </g>
+</symbol>
+<symbol id="drums11" viewBox="0 0 120 100">
+ <circle cx="60" cy="50" r="37" fill="#ff9572"/>
+ <circle cx="60" cy="50" r="24" fill="#fffadf"/>
+ <g fill="#ffde65"><circle cx="60" cy="18" r="10"/><circle cx="60" cy="82" r="10"/><circle cx="28" cy="50" r="10"/><circle cx="92" cy="50" r="10"/></g>
+ <path d="M21 20 12 13m7 17L9 27m94 44 8 5m-13 3 7 9"/>
+</symbol>
+</svg>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+await import('../public/effects.js');
 await import('../public/synth.js');
 const synth = globalThis.SoundboardSynth;
 
@@ -73,4 +74,22 @@ test('all Earshot pads have valid PCM assets and matching provenance', () => {
     assert.equal(wav.readUInt32LE(24), 48000);
     assert.ok(sound.duration > 0.01 && sound.duration < 20);
   }
+});
+
+test('all 24 Fun and Arcade effects are distinct, repeatable and ready to mix', () => {
+  const sounds = new Set();
+  for (const bank of ['fun', 'arcade']) {
+    for (let index = 0; index < 12; index++) {
+      const { data, sampleRate } = synth.voice(bank, index);
+      assert.equal(sampleRate, 44100);
+      assert.ok(data.every(x => Number.isFinite(x) && Math.abs(x) < 1));
+      assert.equal(Math.abs(data[0]), 0);
+      assert.equal(Math.abs(data.at(-1)), 0);
+      const rms = Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length);
+      assert.ok(rms > 0.015 && rms < 0.4, bank + index + ' level ' + rms);
+      assert.deepEqual(data, synth.voice(bank, index).data);
+      sounds.add(data.slice(1000, 1020).join(','));
+    }
+  }
+  assert.equal(sounds.size, 24);
 });

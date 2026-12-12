@@ -3,25 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0c0e">
-  <meta name="description" content="A tactile pocket groovebox and sound lab. Finger-drum, sequence Afrobeats and Boom Bap grooves, play Neo-Soul chords, shape live FX, and export stereo WAVs.">
+  <meta name="theme-color" content="#fff9eb">
+  <meta name="description" content="Tap, swipe and mix cartoon sounds, arcade effects, drums and piano. Save favorites or go deeper in the music studio.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Soundboard SB—02 — nosa.dev</title>
+  <title>Soundboard — nosa.dev</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=9">
-  <script defer src="./synth.js?v=9"></script>
-  <script defer src="./layout.js?v=9"></script>
-  <script defer src="./audio-session.js?v=9"></script>
-  <script defer src="./app.js?v=9"></script>
+  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="stylesheet" href="./play.css?v=10">
+  <script defer src="./effects.js?v=10"></script>
+  <script defer src="./play.js?v=10"></script>
+  <script defer src="./synth.js?v=10"></script>
+  <script defer src="./layout.js?v=10"></script>
+  <script defer src="./audio-session.js?v=10"></script>
+  <script defer src="./app.js?v=10"></script>
 </head>
-<body>
-  <div class="page">
+<body class="playing">
+  <main id="play" aria-label="Soundboard">
+    <div class="play-head">
+      <h1><img src="./icon.svg" alt="">Soundboard<svg viewBox="0 0 32 40" aria-hidden="true"><path d="m5 14 5-11m2 17 14-9M16 28l10 1"/></svg></h1>
+      <div class="play-actions">
+        <button id="quiet" title="Mute" aria-label="Mute" type="button"><svg><use href="./icons.svg#volume"/></svg></button>
+        <input id="level" type="range" min="0" max="100" value="75" aria-label="Soundboard volume">
+        <a href="#studio" class="play-tool studio-link"><svg><use href="./icons.svg#studio"/></svg>Studio</a>
+      </div>
+    </div>
+
+    <div class="play-bar">
+      <div id="packs" role="group" aria-label="Sound packs">
+        <button data-pack="fun" aria-pressed="true"><svg><use href="./icons.svg#smile"/></svg>Fun</button>
+        <button data-pack="arcade" aria-pressed="false"><svg><use href="./icons.svg#game"/></svg>Arcade</button>
+        <button data-pack="drums" aria-pressed="false"><svg><use href="./icons.svg#drum"/></svg>Drums</button>
+        <button data-pack="piano" aria-pressed="false"><svg><use href="./icons.svg#keys"/></svg>Piano</button>
+        <button data-pack="stars" aria-pressed="false"><svg><use href="./icons.svg#star"/></svg>Favorites</button>
+      </div>
+      <div class="play-controls">
+        <button id="random-sound" class="play-tool" title="Play a random sound" aria-label="Random sound"><svg><use href="./icons.svg#dice"/></svg><span>Random</span></button>
+        <button id="silence" class="play-tool"><svg><use href="./icons.svg#stop"/></svg>Stop all</button>
+      </div>
+    </div>
+
+    <div id="tiles" role="group" aria-label="Sound pads"></div>
+    <section id="empty-stars" hidden>
+      <svg><use href="./icons.svg#star"/></svg>
+      <h2>Build your own board</h2>
+      <p>Tap the star on any sound to keep it here.</p>
+      <button id="find-sounds" class="play-tool">Explore sounds</button>
+    </section>
+    <p id="play-status" role="status"></p>
+  </main>
+  <div class="page" id="studio" hidden>
     <header class="site-header">
       <a class="wordmark" href="/" aria-label="Nosa home">nosa<span>®</span></a>
-      <div class="breadcrumb">PLAYGROUND <span>/</span> 001</div>
+      <a href="#play" class="hw-pill back-to-play">← Soundboard</a>
       <span class="site-label">SOUND LAB · SB—02</span>
     </header>
 

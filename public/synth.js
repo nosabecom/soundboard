@@ -27,6 +27,7 @@
 
   function voice(bank, index, sr) {
     sr = sr || 44100;
+    if (bank === 'fun' || bank === 'arcade') return root.SoundboardEffects.render(bank, index, sr);
     var melodic = bank !== 'drums';
     var duration = melodic
       ? (bank === 'piano' || bank === 'electric' ? 3.2 : bank === 'pad' ? 2.8 : bank === 'bass' ? 1.65 : 1.9)
