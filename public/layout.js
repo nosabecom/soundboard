@@ -31,6 +31,17 @@
   var noteLetters = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
   var grooveCatalog = {
+    pocket: {
+      name: 'Pocket Funk', bpm: 96, swing: 18,
+      tracks: [
+        { bank: 'drums', index: 0, slot: 0, steps: [2,0,0,0, 0,0,1,0, 1,0,0,1, 0,0,0,0] },
+        { bank: 'drums', index: 1, slot: 1, steps: [0,0,0,0, 2,0,0,0, 0,0,0,0, 2,0,0,0] },
+        { bank: 'drums', index: 2, slot: 2, steps: [1,0,2,0, 1,0,2,0, 1,0,2,0, 1,0,0,0] },
+        { bank: 'drums', index: 3, slot: 3, steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0] },
+        { bank: 'drums', index: 8, slot: 8, steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0] },
+        { bank: 'drums', index: 9, slot: 9, steps: [0,0,0,1, 0,1,0,0, 0,0,0,1, 0,1,0,1] }
+      ]
+    },
     lagos: {
       name: 'Lagos Bounce',
       bpm: 104,
@@ -254,8 +265,8 @@
     });
   }
 
-  function normalizeTracks(rawTracks, fallbackGroove) {
-    if (!Array.isArray(rawTracks)) return cloneGrooveTracks(fallbackGroove);
+  function normalizeTracks(rawTracks, fallbackGroove, bars) {
+    if (!Array.isArray(rawTracks)) rawTracks = cloneGrooveTracks(fallbackGroove);
     var cleaned = [];
     for (var i = 0; i < rawTracks.length && cleaned.length < 24; i++) {
       var t = rawTracks[i];
@@ -264,7 +275,7 @@
       var maxIdx = melodic(t.bank) ? 96 : 16;
       if (!Number.isInteger(t.index) || t.index < 0 || t.index >= maxIdx) continue;
       if (!Array.isArray(t.steps)) continue;
-      var steps = Array.from({ length: 16 }, function (_, s) {
+      var steps = Array.from({ length: 16 * bars }, function (_, s) {
         var v = t.steps[s];
         return v === 1 || v === 2 ? v : 0;
       });
@@ -276,6 +287,7 @@
         slot: Number.isInteger(t.slot) && t.slot >= 0 && t.slot < 64 ? t.slot : 0,
         steps: steps
       };
+      if (t.muted === true) entry.muted = true;
       var tune = Math.round(number(t.tune, -12, 12, 0));
       var gain = +number(t.gain, 0.2, 1.25, 1).toFixed(2);
       if (tune !== 0) entry.tune = tune;
@@ -290,11 +302,14 @@
 
   function normalize(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
-    var groove = hasOwn(grooveCatalog, raw.groove) || raw.groove === 'custom' ? raw.groove : 'lagos';
+    var groove = hasOwn(grooveCatalog, raw.groove) || raw.groove === 'custom' ? raw.groove : (raw.groove === undefined ? 'pocket' : 'lagos');
     var defaultGroove = hasOwn(grooveCatalog, groove) ? grooveCatalog[groove] : grooveCatalog.lagos;
 
+    var bars = [1, 2, 4].includes(raw.bars) ? raw.bars : 1;
     var result = {
-      version: 3,
+      version: 4,
+      kit: ['soul', 'room', 'club', 'synth'].includes(raw.kit) ? raw.kit : (raw.version ? 'synth' : 'soul'),
+      bars: bars,
       mode: modes.indexOf(raw.mode) >= 0 ? raw.mode : 'drums',
       size: [2, 3, 4, 6, 8].indexOf(raw.size) >= 0 ? raw.size : 4,
       volume: +number(raw.volume, 0, 1, 0.75).toFixed(3),
@@ -307,7 +322,7 @@
       quantize: Boolean(raw.quantize),
       metronome: Boolean(raw.metronome),
       groove: groove,
-      tracks: normalizeTracks(raw.tracks, groove === 'custom' ? 'lagos' : groove),
+      tracks: normalizeTracks(raw.tracks, groove === 'custom' ? 'lagos' : groove, bars),
       boards: {},
       settings: {}
     };
@@ -362,6 +377,8 @@
     }
     var payload = {
       m: s.mode,
+      kit: s.kit,
+      bars: s.bars,
       z: s.size,
       v: s.volume,
       p: s.pitch,
@@ -374,7 +391,7 @@
       c: [cfg.root, cfg.octave, cfg.scale, cfg.chord],
       k: Object.keys(customPads).length ? customPads : undefined,
       t: s.tracks.map(function (t) {
-        return [t.bank, t.index, t.steps.join(''), t.board, t.slot, t.tune || 0, t.gain || 1, t.chord || 'off', t.scale || '', typeof t.root === 'number' ? t.root : -1];
+        return [t.bank, t.index, t.steps.join(''), t.board, t.slot, t.tune || 0, t.gain || 1, t.chord || 'off', t.scale || '', typeof t.root === 'number' ? t.root : -1, t.muted ? 1 : 0];
       })
     };
     return 's=' + toBase64Url(JSON.stringify(payload));
@@ -390,6 +407,8 @@
       var next = normalize(baseState);
       var mode = modes.indexOf(raw.m) >= 0 ? raw.m : next.mode;
       next.mode = mode;
+      next.kit = ['soul','room','club'].includes(raw.kit) ? raw.kit : 'synth';
+      next.bars = [2,4].includes(raw.bars) ? raw.bars : 1;
       if ([2, 3, 4, 6, 8].indexOf(raw.z) >= 0) next.size = raw.z;
       next.volume = number(raw.v, 0, 1, next.volume);
       next.pitch = number(raw.p, -12, 12, next.pitch);
@@ -430,7 +449,8 @@
           return {
             bank: arr[0],
             index: arr[1],
-            steps: arr[2].split('').slice(0, 16).map(Number),
+            steps: arr[2].split('').slice(0, next.bars * 16).map(Number),
+            muted: arr[10] === 1,
             board: arr[3],
             slot: arr[4],
             tune: arr[5],

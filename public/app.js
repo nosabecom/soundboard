@@ -16,7 +16,7 @@
   }
 
   var context = null, liveChain = null, impulse = null, analyser = null;
-  var buffers = {}, sources = new Set(), activeOpenHats = [], loadPromise = null, audioStarting = null;
+  var buffers = {}, sources = new Set(), loadPromise = null, audioStarting = null;
 
   var keys = Array.from(new Set('1234qwerasdfzxcv567890tyuiopghjklbnm-=[];,.'.split('')));
   var colors = {
@@ -42,7 +42,7 @@
     'RETRO / ZIP', 'WOOD / THUMP', 'TENSION / UP', 'CLOTH / SWIPE',
     'TINE / PLUCK', 'MECH / KEY', 'SPARK / ID', 'DOWN / WASH'
   ];
-  var grooveOrder = ['lagos', 'boombap', 'garage', 'lofi', 'trap', 'electro'];
+  var grooveOrder = ['pocket', 'lagos', 'boombap', 'garage', 'lofi', 'trap', 'electro'];
 
   var selectedSlot = 0;
   var rollSubdiv = 0;
@@ -64,6 +64,8 @@
   function save() {
     try {
       localStorage.setItem('nosa-soundboard-v2', JSON.stringify(state));
+      // Reload the edited beat, not the older snapshot in a shared URL.
+      if (location.hash.startsWith('#s=')) history.replaceState(null, '', '#studio');
     } catch (_) {
       notify('Device storage is full. Changes will last for this session.');
     }
@@ -71,7 +73,7 @@
 
   var voiceWorker = null, warmed = {}, pendingVoices = new Set();
   try {
-    voiceWorker = new Worker('./voice-worker.js?v=10');
+    voiceWorker = new Worker('./voice-worker.js?v=11');
     voiceWorker.onmessage = function (event) {
       var voice = event.data;
       var key = voice.bank + ':' + voice.index;
@@ -125,7 +127,11 @@
   }
 
   function soundName(which, index, chordCfg) {
-    if (which === 'drums') return synth.drumNames[index];
+    if (which === 'drums') {
+      if (state.kit !== 'synth' && index === 14) return 'Ride';
+      if (state.kit === 'soul' && index === 7) return 'Side stick';
+      return synth.drumNames[index];
+    }
     if (which === 'earshot') return effects[index];
     if (chordCfg && chordCfg.chord && chordCfg.chord !== 'off') return model.chordLabel(index, chordCfg);
     return model.noteName(index);
@@ -142,51 +148,138 @@
     return model.names[assignment.bank].toUpperCase() + (tuneTag ? ' · ' + tuneTag : '');
   }
 
-  function waveform(bank, index) {
-    var bars = synth.waveformBars(bank, index, 22);
-    var lines = '';
-    for (var i = 0; i < bars.length; i++) {
-      var h = bars[i];
-      lines += '<path d="M' + (i * 2.8 + 1.5).toFixed(1) + ' ' + (13 - h / 2).toFixed(1) + 'v' + h + '"/>';
+  const kits = window.SoundboardKits;
+  const beat = window.SoundboardBeat;
+  const changes = beat.history(state);
+  const drumColors = ['#ff8956','#ff8956','#ffc761','#ffc761',
+    '#a595ff','#a595ff','#a595ff','#ff8956',
+    '#51d8bf','#51d8bf','#51d8bf','#51d8bf',
+    '#85baff','#85baff','#85baff','#85baff'];
+  const colorOf = pad => pad.bank === 'drums' ? drumColors[pad.index] : colors[pad.bank];
+  let editBar = 0, selectedTrack = null, accent = false, writing = false;
+  let runId = 0, starting = false, follow = true;
+  const patternSources = new Set();
+  const monitored = new Map();
+
+  async function ensureKit() {
+    const kit = state.kit;
+    if (kits.ready(kit)) return;
+    try {
+      await kits.load(kit);
+    } catch (_) {
+      if (state.kit !== kit) return;
+      state.kit = 'synth';
+      notify('Kit unavailable. Using Classic synth for now.');
     }
-    return '<svg viewBox="0 0 64 26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' + lines + '</svg>';
+    if (state.kit === kit || state.kit === 'synth') renderPads();
   }
 
-  function findTrack(assignment, slot) {
-    for (var i = 0; i < state.tracks.length; i++) {
-      var t = state.tracks[i];
-      if (t.bank === assignment.bank && t.index === assignment.index) return t;
-      if (t.board === state.mode && t.slot === slot && t.bank === assignment.bank) return t;
-    }
-    return null;
+  function waveform(bank, index) {
+    const bars = (bank === 'drums' && kits.peaks(state.kit, index)) || synth.waveformBars(bank, index, 70);
+    const path = bars.map((height, i) => 'M' + (i * 2 + 1) + ' ' + (17 - height / 2) + 'v' + height).join('');
+    return '<svg viewBox="0 0 140 34" preserveAspectRatio="none" aria-hidden="true"><path d="' + path + '"/></svg>';
+  }
+
+  function findTrack(pad, slot) {
+    const matching = state.tracks.filter(t => t.bank === pad.bank && t.index === pad.index);
+    return matching.find(t => t.board === state.mode && t.slot === slot) || matching[0];
+  }
+
+  function activeRow() {
+    const pad = state.boards[state.mode][selectedSlot];
+    return selectedTrack || findTrack(pad, selectedSlot);
+  }
+
+  function rowName(t) {
+    const label = soundName(t.bank, t.index, t);
+    return model.melodic(t.bank) ? model.names[t.bank] + ' ' + label : label;
   }
 
   function renderSteps() {
-    var limit = state.size * state.size;
-    if (selectedSlot >= limit) selectedSlot = 0;
-    var pad = state.boards[state.mode][selectedSlot] || state.boards[state.mode][0];
-    var cfg = state.settings[state.mode];
-    var activeTrack = pad ? findTrack(pad, selectedSlot) : null;
-    var label = pad ? soundName(pad.bank, pad.index, pad.bank === state.mode ? cfg : null) : 'Pad';
-    $('seq-track').textContent = 'TRACK · ' + String(selectedSlot + 1).padStart(2, '0') + ' ' + label.toUpperCase();
+    if (!state.tracks.includes(selectedTrack)) selectedTrack = null;
+    editBar = Math.min(editBar, state.bars - 1);
+    const row = activeRow();
+    const pad = row || state.boards[state.mode][selectedSlot];
+    const offset = editBar * 16;
+    $('seq-track').textContent = rowName(pad);
+    $('sequencer').style.setProperty('--selected', colorOf(pad));
+    $('bar-select').innerHTML = state.bars === 1 ? '' : Array.from({ length: state.bars }, (_, i) =>
+      '<button data-bar="' + i + '" aria-label="Bar ' + (i + 1) + '" aria-pressed="' + (i === editBar) + '">' + (i + 1) + '</button>'
+    ).join('');
+    $('track-list').innerHTML = state.tracks.map((t, i) => {
+      const cells = t.steps.slice(offset, offset + 16).map((value, step) =>
+        '<i class="v' + value + '" data-col="' + step + '"></i>').join('');
+      return '<div class="track' + (t.muted ? ' muted' : '') + '" style="--track:' + colorOf(t) + '">' +
+        '<button class="mute" aria-label="Mute ' + rowName(t) + '" aria-pressed="' + !!t.muted + '" data-mute="' + i +
+        '"><svg><use href="./icons.svg#' + (t.muted ? 'mute' : 'volume') + '"/></svg></button>' +
+        '<button data-row="' + i + '" aria-pressed="' + (row === t) + '"><span>' + rowName(t) + '</span>' + cells + '</button></div>';
+    }).join('') || '<p class="blank">Press Rec and play after four clicks.<br>Or tap a pad and add steps below.</p>';
 
-    var html = '';
-    for (var s = 0; s < 16; s++) {
-      var val = activeTrack ? activeTrack.steps[s] : 0;
-      var other = state.tracks.some(function (t) { return t !== activeTrack && t.steps[s] > 0; });
-      var cls = 'step-btn' +
-        (val === 1 ? ' on' : val === 2 ? ' accent' : '') +
-        (other ? ' other' : '') +
-        (seqPlaying && displayedStep === s ? ' current' : '');
-      var group = Math.floor(s / 4);
-      html += '<button type="button" class="' + cls + '" data-step="' + s + '" data-group="' + group + '" aria-label="Step ' + (s + 1) + (val ? ', active' : '') + '" aria-pressed="' + (val > 0) + '"><span class="step-led"></span><span>' + String(s + 1).padStart(2, '0') + '</span><span class="step-other"></span></button>';
+    if (!$('steps').children.length) {
+      $('steps').innerHTML = Array.from({ length: 16 }, (_, i) =>
+        '<button data-step="' + i + '">' + (i + 1) + '</button>').join('');
     }
-    $('steps').innerHTML = html;
+    Array.from($('steps').children).forEach((button, i) => {
+      const value = row?.steps[offset + i] || 0;
+      button.className = 'v' + value;
+      button.setAttribute('aria-pressed', String(value > 0));
+      button.setAttribute('aria-label', 'Step ' + (i + 1) + (value === 2 ? ', accented' : ''));
+    });
+    Array.from($('pads').children).forEach((button, i) => {
+      const track = findTrack(state.boards[state.mode][i], i);
+      button.classList.toggle('selected-pad', !selectedTrack ? i === selectedSlot : track === selectedTrack);
+      button.classList.toggle('programmed', !!track && !track.muted);
+    });
+    $('undo-step').disabled = !changes.canUndo;
+    $('redo-step').disabled = !changes.canRedo;
+    $('clear-row').disabled = !row?.steps.slice(offset, offset + 16).some(Boolean);
+    $('bars').value = state.bars;
     $('groove').value = state.groove;
-    $('bpm').value = state.bpm;
+    if (document.activeElement !== $('bpm')) $('bpm').value = state.bpm;
     $('swing').value = state.swing;
     $('swing-value').textContent = state.swing + '%';
     $('metronome').setAttribute('aria-pressed', String(state.metronome));
+    paintClock();
+  }
+
+  function commitBeat() {
+    state.groove = 'custom';
+    renderSteps();
+    recordingUI();
+    save();
+  }
+
+  function writeHit(step, value, live) {
+    const pad = state.boards[state.mode][selectedSlot];
+    let track = live ? findTrack(pad, selectedSlot) : activeRow();
+    if ((track?.steps[step] || 0) === value) return;
+    if (!track && state.tracks.length >= 24) {
+      notify('All 24 tracks are in use. Clear a track to add another.');
+      return;
+    }
+    changes.save();
+    if (!track) {
+      track = { ...pad, board: state.mode, slot: selectedSlot, steps: Array(state.bars * 16).fill(0) };
+      const cfg = state.settings[state.mode];
+      if (model.melodic(pad.bank) && pad.bank === state.mode) {
+        Object.assign(track, { chord: cfg.chord, scale: cfg.scale, root: cfg.root });
+      }
+      state.tracks.push(track);
+      if (pad.bank === 'earshot' && context) loadEffects().catch(() => notify('Could not load effects.'));
+    }
+    track.steps[step] = value;
+    if (!track.steps.some(Boolean)) state.tracks.splice(state.tracks.indexOf(track), 1);
+    commitBeat();
+  }
+
+  function captureStep(velocity, playedAt) {
+    if (!seqPlaying || !writing) return;
+    const position = beat.nearest(playedAt, nextStepBase, seqStep, state.bpm, state.swing);
+    if (position < 0) return;
+    const step = position % (state.bars * 16);
+    writeHit(step, velocity >= 1.05 ? 2 : 1, true);
+    // A tap just ahead of the grid already sounded. Don't trigger it again.
+    if (position >= seqStep) monitored.set(activeRow(), position);
   }
 
   function renderPads() {
@@ -196,6 +289,9 @@
     var cfg = state.settings[state.mode];
     var isMelodic = model.melodic(state.mode);
 
+    $('kit').value = state.kit;
+    $('kit').hidden = state.mode !== 'drums';
+    $('chord-quick').parentElement.hidden = !isMelodic;
     $('pads').style.setProperty('--grid-size', state.size);
     $('pads').dataset.size = state.size;
 
@@ -204,11 +300,9 @@
       var name = soundName(assignment.bank, assignment.index, chordCfg);
       var sub = padSubtitle(assignment, cfg);
       var key = keys[i];
-      var trk = findTrack(assignment, i);
-      var hasSteps = Boolean(trk && trk.steps.some(Boolean));
       var selected = i === selectedSlot;
-      return '<button type="button" class="pad' + (selected ? ' selected-pad' : '') + '" style="--color:' + colors[assignment.bank] + '" data-pad="' + i + '" aria-label="Pad ' + (i + 1) + ', ' + model.names[assignment.bank] + ', ' + name + (key ? ', key ' + key.toUpperCase() : '') + '">' +
-        '<span class="pad-top"><span class="pad-num-wrap"><span>' + String(i + 1).padStart(2, '0') + '</span>' + (hasSteps ? '<i class="seq-pip" title="Active in sequencer"></i>' : '') + '</span>' + (key ? '<kbd>' + key.toUpperCase() + '</kbd>' : '') + '</span>' +
+      return '<button type="button" class="pad' + (selected ? ' selected-pad' : '') + '" style="--color:' + colorOf(assignment) + '" data-pad="' + i + '" aria-label="Pad ' + (i + 1) + ', ' + model.names[assignment.bank] + ', ' + name + (key ? ', key ' + key.toUpperCase() : '') + '">' +
+        '<span class="pad-top"><span class="pad-num-wrap"><span>' + String(i + 1).padStart(2, '0') + '</span></span>' + (key ? '<kbd>' + key.toUpperCase() + '</kbd>' : '') + '</span>' +
         '<span class="pad-bottom"><span class="pad-name">' + name + '</span>' +
         (assignment.bank !== state.mode ? '<span class="pad-instrument">' + model.names[assignment.bank] + '</span>' : '<span class="pad-sub">' + sub + '</span>') +
         '</span>' +
@@ -234,6 +328,7 @@
   }
 
   function setMode(mode) {
+    selectedTrack = null;
     state.mode = mode;
     selectedSlot = 0;
     renderPads();
@@ -430,6 +525,9 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
     osc.connect(gain);
     gain.connect(liveChain.bus);
+    sources.add(osc);
+    patternSources.add(osc);
+    osc.onended = function () { sources.delete(osc); patternSources.delete(osc); };
     osc.start(when);
     osc.stop(when + 0.05);
   }
@@ -455,8 +553,17 @@
     hitTimers[slot] = setTimeout(function () { pad.classList.remove('hit'); }, 115);
   }
 
-  function connectVoice(ctx, chain, bank, noteIndex, pitch, gainVal, roomVal, delayVal, when) {
-    var buffer = bufferFor(bank, noteIndex);
+  function eventBuffer(event, index) {
+    if (event.bank === 'drums') {
+      const sampled = kits.buffer(context, event.kit || state.kit, index, event.vel);
+      if (sampled) return sampled;
+    }
+    return bufferFor(event.bank, index);
+  }
+
+  function connectVoice(ctx, chain, event, noteIndex, pitch, gainVal, roomVal, delayVal, when) {
+    var bank = event.bank;
+    var buffer = eventBuffer(event, noteIndex);
     if (!buffer) return null;
 
     if (bank === 'drums' && noteIndex === 2 && chain.openHats.length) {
@@ -518,11 +625,13 @@
         try { oldest.stop(); } catch (_) {}
         sources.delete(oldest);
       }
-      var node = connectVoice(ctx, chain, event.bank, noteIdx, totalPitch, finalGain, event.room, event.delay || 0, when);
+      var node = connectVoice(ctx, chain, event, noteIdx, totalPitch, finalGain, event.room, event.delay || 0, when);
       if (node && live) {
         sources.add(node.source);
+        if (event.pattern) patternSources.add(node.source);
         node.source.onended = function () {
           sources.delete(node.source);
+          patternSources.delete(node.source);
           try {
             node.source.disconnect();
             node.gain.disconnect();
@@ -559,6 +668,7 @@
     }
     return {
       bank: assignment.bank,
+      kit: state.kit,
       index: assignment.index,
       notes: notes,
       board: state.mode,
@@ -576,12 +686,9 @@
   }
 
   function selectPadTrack(slot) {
-    if (slot < 0 || slot === selectedSlot) return;
-    var prev = $('pads').children[selectedSlot];
-    if (prev) prev.classList.remove('selected-pad');
+    if (slot < 0 || (slot === selectedSlot && !selectedTrack)) return;
+    selectedTrack = null;
     selectedSlot = slot;
-    var next = $('pads').children[selectedSlot];
-    if (next) next.classList.add('selected-pad');
     renderSteps();
   }
 
@@ -592,30 +699,38 @@
     }
     var assignment = state.boards[state.mode][slot];
     if (!assignment) return;
-    selectPadTrack(slot);
-
-    if (!context || context.state !== 'running') {
-      if (audioStarting) return;
-      audioStarting = unlock().then(function () {
-        audioStarting = null;
-        hit(slot, vel);
-      }).catch(function () {
-        audioStarting = null;
-        notify('Tap Enable audio to retry.');
-      });
+    if (!context || context.state !== 'running' || (assignment.bank === 'drums' && !kits.ready(state.kit))) {
+      var generation = stopGeneration;
+      if (!audioStarting) {
+        audioStarting = Promise.all([unlock(), ensureKit()]).finally(() => { audioStarting = null; });
+      }
+      audioStarting.then(function () {
+        if (generation === stopGeneration && context.state === 'running' && state.boards[state.mode][slot] === assignment) hit(slot, vel);
+      }).catch(function () { notify('Tap Enable audio to retry.'); });
       return;
+    }
+    if (playSessionPaused) {
+      audioSession.activate();
+      playSessionPaused = false;
     }
 
     if (assignment.bank === 'earshot' && !buffers.earshot) {
-      prepare('earshot').then(function () { hit(slot, vel); }).catch(function () {
+      const before = stopGeneration;
+      prepare('earshot').then(function () {
+        if (before === stopGeneration && state.boards[state.mode][slot] === assignment) hit(slot, vel);
+      }).catch(function () {
         notify('Earshot SFX could not load. Check your connection and tap again.');
       });
       return;
     }
 
     var cfg = state.settings[state.mode];
-    var event = buildEvent(assignment, slot, vel || 1);
-    scheduleEvent(context, liveChain, event, context.currentTime, true);
+    const regular = assignment.bank === 'drums' && state.kit !== 'synth' ? 0.84 : 1;
+    var event = buildEvent(assignment, slot, accent ? 1.1 : (vel || 1) * regular);
+    const playedAt = context.currentTime;
+    scheduleEvent(context, liveChain, event, playedAt, true);
+    selectPadTrack(slot);
+    captureStep(event.vel, playedAt);
 
     var label = soundName(assignment.bank, assignment.index, assignment.bank === state.mode && model.melodic(assignment.bank) ? cfg : null);
     $('now-playing').textContent = String(slot + 1).padStart(2, '0') + ' · ' + label;
@@ -670,6 +785,7 @@
       }
     }
     return {
+      pattern: true,
       bank: track.bank,
       index: track.index,
       notes: notes,
@@ -685,85 +801,109 @@
     };
   }
 
+  function paintClock() {
+    const step = Math.max(0, displayedStep);
+    const bar = Math.floor(step / 16);
+    const current = seqPlaying && displayedStep >= 0 && bar === editBar ? step % 16 : -1;
+    $('beat-clock').textContent = seqPlaying && displayedStep < 0 ?
+      'IN ' + Math.ceil(-displayedStep / 4) :
+      (bar + 1) + '.' + (Math.floor(step / 4) % 4 + 1) + '.' + (step % 4 + 1);
+    $('bar-select').querySelectorAll('[data-bar]').forEach((b, i) => b.classList.toggle('running', seqPlaying && i === bar));
+    $('steps').querySelectorAll('[data-step]').forEach((b, i) => b.classList.toggle('current', i === current));
+    const list = $('track-list');
+    list.querySelectorAll('.current').forEach(cell => cell.classList.remove('current'));
+    if (current >= 0) list.querySelectorAll('[data-col="' + current + '"]').forEach(cell => cell.classList.add('current'));
+    $('count-in').hidden = !writing || displayedStep >= 0;
+    if (!$('count-in').hidden) $('count-in').textContent = Math.ceil(-displayedStep / 4);
+    $('write-label').textContent = writing ? (displayedStep < 0 ? 'In ' + Math.ceil(-displayedStep / 4) : 'Done') : 'Rec';
+  }
+
   function highlightPlayhead(step, delayMs) {
-    var run = function () {
+    const run = runId;
+    const timer = setTimeout(() => {
+      visualTimers.delete(timer);
+      if (!seqPlaying || run !== runId) return;
       displayedStep = step;
-      var children = $('steps').children;
-      for (var i = 0; i < children.length; i++) {
-        children[i].classList.toggle('current', seqPlaying && i === step);
-      }
-    };
-    if (delayMs > 4) {
-      var t = setTimeout(function () {
-        visualTimers.delete(t);
-        run();
-      }, delayMs);
-      visualTimers.add(t);
-    } else {
-      run();
-    }
+      if ((writing || follow) && step >= 0 && editBar !== Math.floor(step / 16)) {
+        editBar = Math.floor(step / 16);
+        renderSteps();
+      } else paintClock();
+    }, delayMs);
+    visualTimers.add(timer);
   }
 
   function schedulerTick() {
     if (!seqPlaying || !context) return;
-    var now = context.currentTime;
-    var stepDur = (60 / state.bpm) / 4;
+    const now = context.currentTime;
+    const duration = 15 / state.bpm;
     if (nextStepBase < now - 0.12) nextStepBase = now + 0.02;
-
-    while (nextStepBase < now + 0.11) {
-      var s = seqStep;
-      var swingOffset = (s % 2 === 1) ? (state.swing / 100) * stepDur * 0.62 : 0;
-      var fireAt = nextStepBase + swingOffset;
-
-      if (state.metronome && s % 4 === 0) {
-        playClick(fireAt, s === 0);
-      }
-
-      for (var i = 0; i < state.tracks.length; i++) {
-        var trk = state.tracks[i];
-        var val = trk.steps[s];
-        if (val > 0) {
-          if (trk.bank === 'earshot' && !buffers.earshot) continue;
-          scheduleEvent(context, liveChain, trackToEvent(trk, val), fireAt, true);
+    while (nextStepBase < now + 0.095) {
+      const step = seqStep < 0 ? seqStep : seqStep % (state.bars * 16);
+      const when = nextStepBase + beat.swing(step, state.swing) * duration;
+      if ((step < 0 || state.metronome || writing) && step % 4 === 0) playClick(when, step % 16 === 0);
+      if (step >= 0) {
+        for (const track of state.tracks) {
+          if (track.muted || !track.steps[step] || monitored.get(track) === seqStep) continue;
+          if (track.bank === 'earshot' && !buffers.earshot) continue;
+          scheduleEvent(context, liveChain, trackToEvent(track, track.steps[step]), when, true);
         }
       }
-
-      highlightPlayhead(s, Math.max(0, (fireAt - now) * 1000));
-      seqStep = (seqStep + 1) % 16;
-      nextStepBase += stepDur;
+      highlightPlayhead(step, Math.max(0, (when - now) * 1000));
+      seqStep++;
+      nextStepBase += duration;
     }
     seqTimer = setTimeout(schedulerTick, 25);
   }
 
   function updateSeqUI() {
     $('seq-play').setAttribute('aria-pressed', String(seqPlaying));
-    $('seq-play-label').textContent = seqPlaying ? '■ Stop' : '▷ Run';
-    if (!seqPlaying) {
-      displayedStep = -1;
-      var children = $('steps').children;
-      for (var i = 0; i < children.length; i++) children[i].classList.remove('current');
-    }
+    $('seq-play-label').textContent = seqPlaying ? 'Pause' : 'Play';
+    $('seq-play').querySelector('use').setAttribute('href', './controls.svg#' + (seqPlaying ? 'pause' : 'play'));
+    $('write').setAttribute('aria-pressed', String(writing));
+    $('record').disabled = writing;
+    paintClock();
+    recordingUI();
   }
 
-  function startSequencer() {
-    unlock().then(function () {
-      var needsEarshot = state.tracks.some(function (t) { return t.bank === 'earshot' && t.steps.some(Boolean); });
-      return needsEarshot ? loadEffects() : Promise.resolve();
-    }).then(function () {
-      if (seqPlaying) return;
+  async function startSequencer(countIn = false) {
+    if (seqPlaying || starting) return;
+    starting = true;
+    const run = ++runId;
+    try {
+      await Promise.all([unlock(), ensureKit()]);
+      if (run !== runId) return;
+      if (state.tracks.some(t => t.bank === 'earshot')) await loadEffects();
+      if (run !== runId) return;
       seqPlaying = true;
-      seqStep = 0;
+      follow = true;
+      writing = countIn;
+      seqStep = countIn ? -16 : Math.max(0, displayedStep);
+      displayedStep = seqStep;
       nextStepBase = context.currentTime + 0.035;
       updateSeqUI();
       schedulerTick();
-    }).catch(function () {
-      notify('Enable audio to run the sequencer.');
-    });
+    } catch (_) {
+      if (run === runId) {
+        stopSequencer();
+        notify('Audio could not start. Tap Play to retry.');
+      }
+    } finally {
+      if (run === runId) starting = false;
+    }
   }
 
-  function stopSequencer() {
-    seqPlaying = false;
+  function stopSequencer(pause = false) {
+    ++runId;
+    starting = seqPlaying = writing = false;
+    monitored.clear();
+    for (const source of patternSources) {
+      source.stop();
+      sources.delete(source);
+    }
+    patternSources.clear();
     clearTimeout(seqTimer);
+    if (!pause || displayedStep < 0) displayedStep = -1;
+    else displayedStep = (displayedStep + 1) % (16 * state.bars);
     updateSeqUI();
   }
 
@@ -773,7 +913,7 @@
   }
 
   function hasExportableAudio() {
-    return take.length > 0 || state.tracks.some(function (t) { return t.steps.some(Boolean); });
+    return take.length > 0 || state.tracks.some(function (t) { return !t.muted && t.steps.some(Boolean); });
   }
 
   function layerSetCount() {
@@ -785,6 +925,7 @@
   function recordingUI() {
     var hasTake = take.length > 0;
     var layers = layerSetCount();
+    $('write').disabled = recording;
     $('record').classList.toggle('active', recording);
     $('record-label').textContent = recording ? 'Finish' : (hasTake ? 'Overdub' : 'Record');
     $('record').setAttribute('aria-label', recording ? 'Finish recording' : (hasTake ? 'Overdub new layer' : 'Start recording'));
@@ -910,7 +1051,7 @@
   }
 
   function startScope() {
-    if ($('studio').hidden || reducedMotion || scopeRaf || !analyser) return;
+    if ($('studio').hidden || $('mix').hidden || reducedMotion || scopeRaf || !analyser) return;
     silentFrames = 0;
     var canvas = $('scope');
     var ctx2d = canvas.getContext('2d');
@@ -918,6 +1059,7 @@
     var freqData = new Uint8Array(analyser.frequencyBinCount);
 
     function frame() {
+      if ($('studio').hidden || $('mix').hidden) { scopeRaf = null; return; }
       var dpr = Math.min(2, window.devicePixelRatio || 1);
       var w = Math.floor(canvas.clientWidth * dpr) || 220;
       var h = Math.floor(canvas.clientHeight * dpr) || 36;
@@ -985,6 +1127,7 @@
 
   /* Pad Assignment Editor */
   function editMode(enabled) {
+    clearRolls();
     editing = enabled;
     $('edit-pads').setAttribute('aria-pressed', String(enabled));
     $('pads').classList.toggle('editing', enabled);
@@ -1030,7 +1173,7 @@
   if (window.PointerEvent) {
     $('pads').addEventListener('pointerdown', function (event) {
       var pad = event.target.closest('[data-pad]');
-      if (!pad || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (editing || !pad || (event.pointerType === 'mouse' && event.button !== 0)) return;
       if (state.size <= 4 || event.pointerType === 'mouse') event.preventDefault();
       var slot = Number(pad.dataset.pad);
       hit(slot, 1);
@@ -1065,13 +1208,13 @@
   } else {
     $('pads').addEventListener('touchstart', function (event) {
       var pad = event.target.closest('[data-pad]');
-      if (!pad) return;
+      if (!pad || editing) return;
       event.preventDefault();
       hit(Number(pad.dataset.pad), 1);
     }, { passive: false });
     $('pads').addEventListener('mousedown', function (event) {
       var pad = event.target.closest('[data-pad]');
-      if (pad && event.button === 0) {
+      if (!editing && pad && event.button === 0) {
         event.preventDefault();
         hit(Number(pad.dataset.pad), 1);
       }
@@ -1079,14 +1222,19 @@
   }
 
   $('pads').addEventListener('click', function (event) {
-    if (event.detail !== 0) return;
+    if (!editing && event.detail !== 0) return;
     var pad = event.target.closest('[data-pad]');
     if (pad) hit(Number(pad.dataset.pad), 1);
   });
 
   /* Keyboard Performance, Spacebar Run, Shift-Roll, Focus Trap */
   document.addEventListener('keydown', function (event) {
-    if ($('studio').hidden) return;
+    if ($('studio').hidden || $('settings').open) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && event.target.tagName !== 'INPUT' && $('pad-editor').hidden) {
+      event.preventDefault();
+      restoreBeat(event.shiftKey ? 'redo' : 'undo');
+      return;
+    }
     if (event.key === 'Shift' && !shiftHeld) {
       shiftHeld = true;
       refreshActiveRolls();
@@ -1117,7 +1265,7 @@
     if (event.code === 'Space' && event.target.tagName !== 'BUTTON') {
       event.preventDefault();
       if (!event.repeat) {
-        if (seqPlaying) stopSequencer();
+        if (seqPlaying || starting) stopSequencer(true);
         else startSequencer();
       }
       return;
@@ -1148,6 +1296,21 @@
   });
 
   window.addEventListener('blur', clearRolls);
+
+  // A second finger may never produce a click. Trigger transport and
+  // performance controls on contact, and ignore the subsequent native click.
+  document.querySelectorAll('#seq-play, #write, #stop, #accent, #metronome, [data-roll]').forEach(button => {
+    let playedOnDown = false;
+    button.addEventListener('pointerdown', event => {
+      playedOnDown = event.pointerType !== 'mouse' && event.button === 0;
+      if (!playedOnDown || button.disabled) return;
+      event.preventDefault();
+      button.click();
+    });
+    button.addEventListener('click', event => {
+      if (playedOnDown && event.detail > 0) event.stopImmediatePropagation();
+    }, true);
+  });
 
   /* Roll Rate Selector */
   document.querySelector('.roll-strip').addEventListener('click', function (event) {
@@ -1207,6 +1370,16 @@
   });
 
   /* Bank, Chord, Grid, Settings */
+  $('kit').onchange = function () {
+    state.kit = this.value;
+    renderPads();
+    ensureKit();
+    save();
+  };
+  window.addEventListener('pointerup', () => {
+    if (!$('studio').hidden && context && context.state !== 'running') context.resume().catch(() => {});
+  });
+
   $('mode').addEventListener('change', function () { setMode(this.value); });
   $('previous-mode').addEventListener('click', function () {
     setMode(model.modes[(model.modes.indexOf(state.mode) + model.modes.length - 1) % model.modes.length]);
@@ -1228,20 +1401,21 @@
     save();
   });
 
-  $('seq-toggle').addEventListener('click', function () {
-    var open = this.getAttribute('aria-expanded') === 'true';
-    this.setAttribute('aria-expanded', String(!open));
-    $('sequencer').hidden = open;
-  });
+  $('rack-tabs').onclick = event => {
+    const tab = event.target.closest('button');
+    if (!tab) return;
+    for (const item of $('rack-tabs').children) {
+      item.setAttribute('aria-pressed', String(item === tab));
+      $(item.getAttribute('aria-controls')).hidden = item !== tab;
+    }
+    if (!$('mix').hidden) startScope();
+  };
 
   $('edit-pads').addEventListener('click', function () { editMode(!editing); });
   $('done-edit').addEventListener('click', function () { editMode(false); });
 
-  $('settings-button').addEventListener('click', function () {
-    var open = this.getAttribute('aria-expanded') === 'true';
-    this.setAttribute('aria-expanded', String(!open));
-    $('settings').hidden = open;
-  });
+  $('settings-button').onclick = () => $('settings').showModal();
+  $('close-settings').onclick = () => $('settings').close();
 
   ['root-note', 'scale', 'octave'].forEach(function (id) {
     $(id).addEventListener('change', function () {
@@ -1268,12 +1442,15 @@
 
   /* Sequencer Step & Groove Controls */
   $('seq-play').addEventListener('click', function () {
-    if (seqPlaying) stopSequencer();
+    if (seqPlaying || starting) stopSequencer(true);
     else startSequencer();
   });
 
   function applyGroovePreset(key, autoPlay) {
     if (!model.grooves[key]) return;
+    changes.save();
+    state.bars = 1;
+    editBar = 0;
     var preset = model.grooves[key];
     state.groove = key;
     state.bpm = preset.bpm;
@@ -1282,6 +1459,7 @@
     if (liveChain && context) syncDelayTime(liveChain, state.bpm, context.currentTime);
     renderPads();
     save();
+    if (seqPlaying && state.tracks.some(t => t.bank === 'earshot')) loadEffects().catch(() => notify('Could not load effects.'));
     if (autoPlay) startSequencer();
   }
 
@@ -1331,62 +1509,104 @@
     save();
   });
 
+  $('write').addEventListener('click', function () {
+    if (editing) editMode(false);
+    if (!seqPlaying) {
+      if (starting) stopSequencer();
+      else startSequencer(true);
+    } else if (writing && displayedStep < 0) stopSequencer();
+    else {
+      writing = !writing;
+      updateSeqUI();
+    }
+  });
+
   $('seq-clear').addEventListener('click', function () {
+    changes.save();
+    notify('');
+    stopAll();
     state.tracks = [];
-    state.groove = 'custom';
-    renderPads();
-    save();
-    notify('Sequencer pattern cleared.');
+    editBar = 0;
+    selectedSlot = 0;
+    commitBeat();
   });
 
-  $('steps').addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-step]');
-    if (!btn) return;
-    var s = Number(btn.dataset.step);
-    var assignment = state.boards[state.mode][selectedSlot];
-    if (!assignment) return;
+  $('bars').onchange = function () {
+    changes.save();
+    beat.resize(state, +this.value);
+    commitBeat();
+  };
+  $('accent').onclick = function () {
+    accent = !accent;
+    this.setAttribute('aria-pressed', String(accent));
+  };
+  $('clear-row').onclick = function () {
+    const row = activeRow();
+    if (!row) return;
+    changes.save();
+    row.steps.fill(0, editBar * 16, editBar * 16 + 16);
+    if (!row.steps.some(Boolean)) state.tracks.splice(state.tracks.indexOf(row), 1);
+    commitBeat();
+  };
 
-    var trk = findTrack(assignment, selectedSlot);
-    if (!trk) {
-      if (state.tracks.length >= 24) {
-        notify('Maximum 24 tracks reached. Clear pattern to free tracks.');
-        return;
-      }
-      var cfg = state.settings[state.mode];
-      trk = {
-        bank: assignment.bank,
-        index: assignment.index,
-        board: state.mode,
-        slot: selectedSlot,
-        steps: Array(16).fill(0)
-      };
-      if (assignment.tune) trk.tune = assignment.tune;
-      if (assignment.gain && assignment.gain !== 1) trk.gain = assignment.gain;
-      if (model.melodic(assignment.bank) && assignment.bank === state.mode && cfg.chord !== 'off') {
-        trk.chord = cfg.chord;
-        trk.scale = cfg.scale;
-        trk.root = cfg.root;
-      }
-      state.tracks.push(trk);
-    }
-
-    var current = trk.steps[s];
-    if (event.shiftKey) {
-      trk.steps[s] = current === 2 ? 0 : 2;
-    } else {
-      trk.steps[s] = current > 0 ? 0 : 1;
-    }
-
-    if (!trk.steps.some(Boolean)) {
-      state.tracks = state.tracks.filter(function (t) { return t !== trk; });
-    }
-    state.groove = 'custom';
-    if (assignment.bank === 'earshot' && context && !buffers.earshot && trk.steps[s] > 0) {
-      loadEffects().catch(function () {});
-    }
+  function restoreBeat(action) {
+    changes[action]();
+    selectedTrack = null;
+    monitored.clear();
+    setBpm(state.bpm);
     renderPads();
-    save();
-  });
+    if (context && state.tracks.some(t => t.bank === 'earshot')) loadEffects().catch(() => {});
+  }
+  $('undo-step').onclick = () => restoreBeat('undo');
+  $('redo-step').onclick = () => restoreBeat('redo');
+  $('bar-select').onclick = event => {
+    const button = event.target.closest('[data-bar]');
+    if (!button) return;
+    follow = false;
+    editBar = +button.dataset.bar;
+    renderSteps();
+  };
+  $('track-list').onclick = event => {
+    const mute = event.target.closest('[data-mute]');
+    const row = event.target.closest('[data-row]');
+    if (mute) {
+      changes.save();
+      const track = state.tracks[+mute.dataset.mute];
+      track.muted = !track.muted;
+      commitBeat();
+    } else if (row) {
+      selectedTrack = state.tracks[+row.dataset.row];
+      const cell = event.target.closest('[data-col]');
+      if (cell) toggleStep($('steps').children[+cell.dataset.col], accent || event.shiftKey);
+      else renderSteps();
+    }
+  };
+
+  let stroke = null;
+  function toggleStep(button, strong) {
+    const step = editBar * 16 + Number(button.dataset.step);
+    const current = activeRow()?.steps[step] || 0;
+    const value = strong ? (current === 2 ? 0 : 2) : (current ? 0 : 1);
+    writeHit(step, value);
+    return value;
+  }
+  $('steps').onpointerdown = event => {
+    const button = event.target.closest('[data-step]');
+    if (!button || event.button !== 0) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    stroke = { id: event.pointerId, value: toggleStep(button, accent || event.shiftKey) };
+  };
+  $('steps').onpointermove = event => {
+    if (stroke?.id !== event.pointerId) return;
+    const button = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-step]');
+    if (button) writeHit(editBar * 16 + Number(button.dataset.step), stroke.value);
+  };
+  $('steps').onlostpointercapture = $('steps').onpointercancel = $('steps').onpointerup = () => { stroke = null; };
+  $('steps').onclick = event => {
+    const button = event.target.closest('[data-step]');
+    if (event.detail === 0 && button) toggleStep(button, accent || event.shiftKey);
+  };
 
   /* Pad Editor Handlers */
   $('pad-instrument').addEventListener('change', function () { editorOptions(); });
@@ -1435,7 +1655,21 @@
   $('save-pad').addEventListener('click', function () {
     if (editorIndex === null) return;
     var slot = editorIndex;
-    state.boards[state.mode][slot] = currentEditorAssignment();
+    const oldPad = state.boards[state.mode][slot];
+    const track = findTrack(oldPad, slot);
+    const edited = currentEditorAssignment();
+    state.boards[state.mode][slot] = edited;
+    if (track && track.board === state.mode && track.slot === slot) {
+      changes.save();
+      if (track.bank !== edited.bank || track.index !== edited.index) {
+        delete track.chord;
+        delete track.root;
+        delete track.scale;
+      }
+      Object.assign(track, edited, { gain: edited.gain || 1, tune: edited.tune || 0 });
+      state.groove = 'custom';
+      if (edited.bank === 'earshot' && context) loadEffects().catch(() => notify('Could not load effects.'));
+    }
     closeEditor();
     renderPads();
     save();
@@ -1534,12 +1768,14 @@
     }
     $('record').disabled = true;
     $('record-label').textContent = 'Arming';
+    const beforeStart = stopGeneration;
     unlock().then(function () {
       var needsEffects = state.boards[state.mode].slice(0, state.size * state.size).some(function (pad) {
         return pad.bank === 'earshot';
       });
       return needsEffects ? loadEffects() : Promise.resolve();
     }).then(function () {
+      if (beforeStart !== stopGeneration || writing) return;
       editMode(false);
       $('record').disabled = false;
       if (take.length > 0 && takeLength > 0) {
@@ -1629,23 +1865,23 @@
     unlock().then(function () {
       var usesEarshot = take.some(function (e) { return e.bank === 'earshot'; }) ||
         state.tracks.some(function (t) { return t.bank === 'earshot' && t.steps.some(Boolean); });
-      return usesEarshot ? loadEffects() : Promise.resolve();
+      return Promise.all([ensureKit(), usesEarshot ? loadEffects() : null]);
     }).then(function () {
       var events = take.slice();
       var includeSeq = events.length === 0 || seqPlaying;
       var barDur = (60 / state.bpm) * 4;
-      var baseLen = events.length > 0 ? takeLength : barDur * 2;
+      var baseLen = events.length > 0 ? takeLength : barDur * state.bars;
 
       if (includeSeq && state.tracks.length) {
         var stepDur = (60 / state.bpm) / 4;
         var totalSteps = Math.max(16, Math.round(baseLen / stepDur));
         for (var stepIdx = 0; stepIdx < totalSteps; stepIdx++) {
-          var s = stepIdx % 16;
-          var swingOffset = (s % 2 === 1) ? (state.swing / 100) * stepDur * 0.62 : 0;
+          var s = stepIdx % (state.bars * 16);
+          var swingOffset = beat.swing(s, state.swing) * stepDur;
           var tAt = stepIdx * stepDur + swingOffset;
           if (tAt >= baseLen) break;
           state.tracks.forEach(function (trk) {
-            if (trk.steps[s] > 0) {
+            if (!trk.muted && trk.steps[s] > 0) {
               var ev = trackToEvent(trk, trk.steps[s]);
               ev.time = tAt;
               events.push(ev);
@@ -1662,7 +1898,7 @@
       }
 
       var end = events.reduce(function (max, event) {
-        var buf = bufferFor(event.bank, event.index);
+        var buf = eventBuffer(event, event.index);
         var dur = buf ? buf.duration / Math.pow(2, ((event.pitch || 0) + (event.tune || 0)) / 12) : 0.5;
         return Math.max(max, event.time + dur);
       }, baseLen);
@@ -1697,10 +1933,8 @@
 
   $('demo').addEventListener('click', function () {
     editMode(false);
-    $('sequencer').hidden = false;
-    $('seq-toggle').setAttribute('aria-expanded', 'true');
     var idx = grooveOrder.indexOf(state.groove);
-    var nextKey = seqPlaying ? grooveOrder[(idx + 1) % grooveOrder.length] : (idx >= 0 ? grooveOrder[idx] : 'lagos');
+    var nextKey = grooveOrder[(idx + 1) % grooveOrder.length];
     applyGroovePreset(nextKey, true);
     notify('Playing groove: ' + model.grooves[nextKey].name + ' (' + state.bpm + ' BPM)');
   });
@@ -1709,6 +1943,7 @@
     var open = this.getAttribute('aria-expanded') === 'true';
     this.setAttribute('aria-expanded', String(!open));
     $('help').hidden = open;
+    if (!open) $('help').scrollIntoView({ block: 'nearest' });
     this.querySelector('span').textContent = open ? '+' : '−';
   });
 
@@ -1766,6 +2001,16 @@
       voice.start();
     }
   });
+
+  window.addEventListener('hashchange', () => {
+    if (!$('studio').hidden) ensureKit();
+    else {
+      if ($('settings').open) $('settings').close();
+      if (!$('pad-editor').hidden) closeEditor();
+      editMode(false);
+    }
+  });
+  if (!$('studio').hidden) ensureKit();
 
   /* Initial Render */
   syncMixerVisuals();

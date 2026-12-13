@@ -1,9 +1,12 @@
 /* This service worker owns only /soundboard/ and its own cache. */
-var CACHE = 'nosa-soundboard-v10';
+var CACHE = 'nosa-soundboard-v11';
 var FILES = [
-  './play.css?v=10', './play.js?v=10', './effects.js?v=10',
+  './kits.js?v=11', './beat.js?v=11', './controls.svg', './grotesk.woff2', './plex.woff2',
+  './audio/soul.wav', './audio/soul.json', './audio/room.wav', './audio/room.json',
+  './audio/club.wav', './audio/club.json',
+  './play.css?v=11', './play.js?v=11', './effects.js?v=11',
   './icons.svg', './fun.svg', './instruments.svg', './nunito.woff2', './fredoka.woff2',
-  './', './index.html', './style.css?v=10', './synth.js?v=10', './layout.js?v=10', './audio-session.js?v=10', './voice-worker.js?v=10', './app.js?v=10', './icon.svg', './apple-touch-icon.png', './manifest.webmanifest', './audio/session.wav'
+  './', './index.html', './style.css?v=11', './synth.js?v=11', './layout.js?v=11', './audio-session.js?v=11', './voice-worker.js?v=11', './app.js?v=11', './icon.svg', './apple-touch-icon.png', './manifest.webmanifest', './audio/session.wav'
 ];
 for (var i = 1; i <= 16; i++) FILES.push('./audio/' + String(i).padStart(2, '0') + '.wav');
 self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });

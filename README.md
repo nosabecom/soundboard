@@ -17,18 +17,26 @@ Tap a picture to play a sound. Use several fingers at once, slide across the pad
 
 The illustrations are original SVGs. Fredoka and Nunito are bundled locally under the SIL Open Font License. See [Fredoka](public/licenses/fredoka.txt) and [Nunito](public/licenses/nunito.txt).
 
-## Studio (SB—02)
+## Studio (SB—03)
 
-Tap **Studio** for the original groovebox. Existing shared groove links open here. Tap **← Soundboard** to return.
+[Open Studio](https://nosa.dev/soundboard/#studio) or [hear a four-bar example made with the pads](docs/pocket.mp3).
 
-- **Nine instrument banks:** drum kit (with authentic open/closed hi-hat choke), 808 & bass, synthesized grand piano, electric piano, drawbar organ, analog synth, lush pad, kalimba, and 16 Earshot SFX.
-- **Smart scales & chord voicings:** chromatic, major, natural minor, minor pentatonic, Dorian, Mixolydian, blues, and Hirajoshi scales—plus instant diatonic chord modes (`Single`, `Power 5th`, `Triads`, `7th Lush`, `9th Jazz`) with humanized strumming.
-- **16-step groove sequencer:** six built-in multi-instrument grooves (*Lagos Bounce*, *90s Boom Bap*, *UK 2-Step*, *Midnight Lo-Fi*, *808 Studio*, *Neon Drive*), custom per-pad step programming with Shift-click accents, tempo (`60–180 BPM`), tap tempo, swing, and metronome click.
-- **Expressive performance:** 2×2 to 8×8 pad grids, finger-glide strumming, multi-touch and keyboard playback (`1234 / QWER / ASDF / ZXCV`), and tempo-locked hold-to-roll note repeat (`1/8`, `1/16`, `1/24T`, `1/32`, or hold `Shift`).
-- **Multi-layer overdub looper & WAV export:** record up to 30 seconds, overdub additional instrument passes with `1/16` input quantize and per-layer undo, and export a stereo 44.1 kHz PCM WAV (including active sequencer bars, filter, stereo dub echo, and room reverb tails).
-- **Live FX, OLED scope & zero-backend sharing:** interactive rotary dials + sliders for volume, pitch, DJ bi-directional filter (`LPF ↔ HPF`), stereo tempo-synced dub echo, and room reverb; real-time waveform/spectrum OLED display; per-pad semitone tune and level trim; and compact `#s=...` URL state sharing.
+![Studio with 16 drum pads and a pattern editor](docs/studio.png)
 
-All instrument voices are deterministic client-side synthesis (plus committed Earshot WAVs) requiring no server, microphone, or API key. On iPad, the app activates the `playback` audio session (with a silent media-channel fallback on older WebKit) so Silent Mode does not mute playback.
+### Make a beat
+
+1. Press **Play** to try Pocket Funk, or choose **New** for a blank pattern. Pick **70s Soul**, **Live Room**, **Trap 808** or **Classic synth** in the drum selector.
+2. Choose **Rec** while stopped. Wait for four clicks, then tap the pads. Start with a kick on beats one and three, and a snare on beats two and four. Add hi-hats the next time around. **Done** leaves the beat playing. **Stop** returns to the start.
+3. Tap a pad or track name to see its 16 steps. Drag across the numbers to add or erase a run of hits. **Accent** makes stronger hits. Tap a speaker to mute that track.
+4. Extend to two or four bars to repeat what you played. Select a bar to change it, for example to add a fill at the end. Undo and redo work across beat edits, including replacing a pattern.
+5. Export stereo WAV or copy a link with the share button. The pattern, kit, mutes, tempo, swing and settings save locally. The separate **Looper** holds its free recordings in memory until you leave the page.
+
+### More controls
+
+- Use **Note repeat** and hold a pad to play a roll. A keyboard works too. Play the pads with `1234 / QWER / ASDF / ZXCV`, hold Shift to repeat, press Space to play and Esc to stop.
+- The **Drum kit** menu also offers bass, piano, electric piano, organ, synth, lush pad, kalimba and Earshot effects. Pitched instruments support scales and chord voicings. **Edit** changes individual pad sounds, tuning and level.
+- **Mixer** controls volume, pitch, filter and echo. The settings button opens room reverb and pitch layout controls. **Looper** captures up to 30 seconds with optional quantization and overdubbing. With a take loaded, start the beat before exporting to include both.
+- Studio uses locally bundled [drum recordings and synthesized sounds](docs/sounds.md). Existing Studio links and saved boards keep their original synth drums. Fonts are bundled under the SIL Open Font License, including [Space Grotesk](public/licenses/grotesk.txt) and [IBM Plex Mono](public/licenses/plex.txt).
 
 ## Development
 
